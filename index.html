@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 코딩 퀴즈(OX)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --o: #22c55e;
+      --x: #ef4444;
+      --focus: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(1200px 800px at 50% -20%, #1f2937, var(--bg));
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+
+    .quiz {
+      width: min(720px, 92vw);
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+      backdrop-filter: blur(6px);
+    }
+
+    #questionBox {
+      margin: 0 0 24px 0;
+      padding: 22px 20px;
+      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.06);
+      font-size: clamp(22px, 4.5vw, 30px);
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 16px;
+      padding: 18px 20px;
+      font-size: clamp(24px, 6vw, 40px);
+      font-weight: 800;
+      cursor: pointer;
+      color: #0b1020;
+      transition: transform 0.06s ease, filter 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.35);
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .btn-o { background: linear-gradient(180deg, #34d399, #22c55e); }
+    .btn-x { background: linear-gradient(180deg, #f87171, #ef4444); }
+
+    button:active { transform: translateY(1px) scale(0.99); }
+
+    .correct { background: #052e1a !important; color: #a7f3d0 !important; }
+    .wrong { background: #3b0d0d !important; color: #fecaca !important; }
+
+    .hint { display: block; margin-top: 10px; color: var(--muted); font-size: clamp(14px, 2.8vw, 16px); }
+  </style>
+</head>
+<body>
+  <main class="quiz" aria-live="polite">
+    <div id="questionBox" role="status" aria-atomic="true"></div>
+    <div class="actions">
+      <button id="btnO" class="btn-o" aria-label="정답 O (True)">O</button>
+      <button id="btnX" class="btn-x" aria-label="정답 X (False)">X</button>
+    </div>
+  </main>
+
+  <script>
+    // 문제 배열: text(질문), answer(true=O, false=X)
+    const quizItems = [
+      { text: '변수 이름은 숫자로만 시작할 수 있다.', answer: false },
+      { text: 'JavaScript에서 배열의 길이는 length로 확인한다.', answer: true },
+      { text: 'HTML의 <div>는 기본적으로 블록(block) 요소이다.', answer: true },
+      { text: 'CSS에서 #id 선택자는 클래스보다 우선순위가 낮다.', answer: false },
+      { text: '=== 연산자는 타입까지 비교하는 일치(Strict Equality) 연산자이다.', answer: true },
+      { text: 'const로 선언한 변수는 재할당이 가능하다.', answer: false },
+      { text: 'NaN은 자기 자신과도 같지 않다 (NaN === NaN 은 false).', answer: true },
+      { text: 'CSS에서 flexbox는 2차원(가로/세로) 레이아웃 시스템이다.', answer: false },
+      { text: '브라우저 콘솔에 출력하려면 console.log를 사용한다.', answer: true },
+      { text: 'querySelector(".btn")은 id가 btn인 요소만 찾는다.', answer: false }
+    ];
+
+    const questionBox = document.getElementById('questionBox');
+    const btnO = document.getElementById('btnO');
+    const btnX = document.getElementById('btnX');
+
+    let currentIndex = -1;
+    let lock = false; // 피드백 중 중복 입력 방지
+
+    function pickRandomIndex() {
+      if (quizItems.length <= 1) return Math.floor(Math.random() * quizItems.length);
+      let idx = Math.floor(Math.random() * quizItems.length);
+      // 같은 문제 연속 방지
+      while (idx === currentIndex) {
+        idx = Math.floor(Math.random() * quizItems.length);
+      }
+      return idx;
+    }
+
+    function showQuestion() {
+      currentIndex = pickRandomIndex();
+      const item = quizItems[currentIndex];
+      questionBox.classList.remove('correct', 'wrong');
+      questionBox.textContent = 'Q. ' + item.text;
+      lock = false;
+    }
+
+    function handleAnswer(userAnswerIsTrue) {
+      if (lock || currentIndex < 0) return;
+      lock = true;
+      const item = quizItems[currentIndex];
+      const isCorrect = item.answer === userAnswerIsTrue;
+
+      // 간단한 피드백: 질문 박스 색상/문구 변경 후 다음 문제로 전환
+      questionBox.classList.toggle('correct', isCorrect);
+      questionBox.classList.toggle('wrong', !isCorrect);
+      questionBox.textContent = (isCorrect ? '정답! ' : '오답! ') + ' → ' + 'Q. ' + item.text;
+
+      // 짧은 지연 후 새로운 문제 출제
+      setTimeout(showQuestion, 1100);
+    }
+
+    btnO.addEventListener('click', function () { handleAnswer(true); });
+    btnX.addEventListener('click', function () { handleAnswer(false); });
+
+    // 키보드 접근성: 왼쪽/오른쪽 화살표로 X/O
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { handleAnswer(false); }
+      if (e.key === 'ArrowRight') { handleAnswer(true); }
+    });
+
+    // 첫 문제 표시
+    showQuestion();
+  </script>
+</body>
+</html>
+
+
